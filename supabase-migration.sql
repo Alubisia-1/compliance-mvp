@@ -115,7 +115,8 @@ CREATE TABLE "company_regulations" (
 	"priority" "regulation_priority" NOT NULL,
 	"determined_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "company_regulations_company_id_regulation_id_unique" UNIQUE("company_id", "regulation_id")
 );
 
 CREATE TABLE "compliance_tasks" (

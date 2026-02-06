@@ -6,7 +6,11 @@ import { anonymizeCompanyProfile } from '@/lib/ai/privacy';
 import { generatePrivacyPolicyTemplate } from '@/lib/compliance/templates/privacy-policy-uk';
 import { generateDPIATemplate } from '@/lib/compliance/templates/dpia-template';
 import { generateROPATemplate } from '@/lib/compliance/templates/data-processing-records';
-import type { Company, DocumentType } from '@/types';
+import {
+  replacePlaceholders,
+  getUnfilledPlaceholders,
+} from '@/lib/compliance/templates/placeholder-replacer';
+import type { Company, DocumentType, Profile } from '@/types';
 import { z } from 'zod';
 
 const generateSchema = z.object({
@@ -41,12 +45,14 @@ export async function POST(request: Request) {
       );
     }
 
-    // Get user's company
-    const { data: company, error: companyError } = await supabase
-      .from('companies')
-      .select('*')
-      .eq('profile_id', user.id)
-      .single();
+    // Get user's company and profile
+    const [companyResult, profileResult] = await Promise.all([
+      supabase.from('companies').select('*').eq('profile_id', user.id).single(),
+      supabase.from('profiles').select('*').eq('id', user.id).single(),
+    ]);
+
+    const { data: company, error: companyError } = companyResult;
+    const { data: profile } = profileResult;
 
     if (companyError || !company) {
       return NextResponse.json(
@@ -121,6 +127,15 @@ export async function POST(request: Request) {
       }
     }
 
+    // Replace placeholders with company data
+    const filledContent = replacePlaceholders(content, {
+      company: company as Company,
+      profile: profile as Profile | undefined,
+    });
+
+    // Get list of any remaining unfilled placeholders for audit
+    const unfilledPlaceholders = getUnfilledPlaceholders(filledContent);
+
     // Save document to database
     const { data: document, error: insertError } = await supabase
       .from('documents')
@@ -130,7 +145,7 @@ export async function POST(request: Request) {
         task_id: taskId || null,
         title,
         document_type: documentType,
-        content,
+        content: filledContent,
         status: 'draft',
         version: 1,
       })
@@ -154,6 +169,9 @@ export async function POST(request: Request) {
         documentType,
         useAI,
         generatedAt: new Date().toISOString(),
+        placeholdersFilled: true,
+        unfilledPlaceholders:
+          unfilledPlaceholders.length > 0 ? unfilledPlaceholders : undefined,
       },
     });
 
@@ -165,6 +183,8 @@ export async function POST(request: Request) {
         documentType: document.document_type,
         status: document.status,
         createdAt: document.created_at,
+        unfilledPlaceholders:
+          unfilledPlaceholders.length > 0 ? unfilledPlaceholders : undefined,
       },
     });
   } catch (error) {

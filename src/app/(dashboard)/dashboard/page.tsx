@@ -1,13 +1,14 @@
 import { redirect } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, createServiceClient } from '@/lib/supabase/server';
 import { ComplianceOverviewCard } from '@/components/dashboard/ComplianceOverviewCard';
 import { UpcomingDeadlines } from '@/components/dashboard/UpcomingDeadlines';
 import { TaskSummary } from '@/components/dashboard/TaskSummary';
 import { RecentDocuments } from '@/components/dashboard/RecentDocuments';
+import { RunAnalysisButton } from '@/components/dashboard/RunAnalysisButton';
 import { OnboardingWizard } from '@/components/forms/onboarding';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { AlertCircle, RefreshCw } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import Link from 'next/link';
 
 export default async function DashboardPage() {
@@ -63,17 +64,15 @@ export default async function DashboardPage() {
               regulations apply to <strong>{company.company_name}</strong> based on your profile and
               generate a personalized roadmap.
             </p>
-            <form action="/api/compliance/determine" method="POST">
-              <Button type="submit" className="w-full">
-                <RefreshCw className="mr-2 h-4 w-4" />
-                Analyze Compliance Requirements
-              </Button>
-            </form>
+            <RunAnalysisButton className="w-full" />
           </CardContent>
         </Card>
       </div>
     );
   }
+
+  // Use service client for company_regulations (bypasses RLS which may block reads)
+  const serviceClient = await createServiceClient();
 
   // Fetch dashboard data
   const [tasksResult, documentsResult, deadlinesResult, regulationsResult] = await Promise.all([
@@ -94,7 +93,7 @@ export default async function DashboardPage() {
       .eq('is_completed', false)
       .order('due_date', { ascending: true })
       .limit(5),
-    supabase
+    serviceClient
       .from('company_regulations')
       .select('id, applies')
       .eq('company_id', company.id)

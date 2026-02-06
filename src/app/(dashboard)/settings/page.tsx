@@ -18,9 +18,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from '@/components/ui/dialog';
-import { Building2, User, Download, Trash2, Loader2, Shield } from 'lucide-react';
+} from '@/components/ui/alert-dialog';
+import { Building2, User, Download, Trash2, Loader2, Shield, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
+import { UpdateComplianceButton } from '@/components/compliance/UpdateComplianceButton';
 
 interface Company {
   id: string;
@@ -258,10 +259,27 @@ export default function SettingsPage() {
                 placeholder="Optional - if different from registered name"
               />
             </div>
-            <Button onClick={handleSaveCompany} disabled={saving}>
-              {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              Save Company
-            </Button>
+            <div className="flex items-center gap-3">
+              <Button onClick={handleSaveCompany} disabled={saving}>
+                {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                Save Company
+              </Button>
+            </div>
+
+            <Separator className="my-4" />
+
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="font-medium flex items-center gap-2">
+                  <RefreshCw className="h-4 w-4" />
+                  Compliance Analysis
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  Re-analyze regulations based on updated company profile
+                </p>
+              </div>
+              <UpdateComplianceButton size="sm" />
+            </div>
           </CardContent>
         </Card>
       )}

@@ -11,6 +11,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Separator } from '@/components/ui/separator';
+import { Globe, Mail, Phone, ShieldCheck } from 'lucide-react';
 import type { RevenueRange } from '@/types';
 
 const revenueRangeOptions: { value: RevenueRange; label: string }[] = [
@@ -190,6 +192,120 @@ export function Step2ConfirmDetails() {
             </div>
           </div>
         </div>
+
+        <Separator className="my-6" />
+
+        {/* Contact Details Section */}
+        <div className="space-y-4">
+          <div className="flex items-center gap-2">
+            <Mail className="h-4 w-4 text-muted-foreground" />
+            <h3 className="font-medium">Contact Details</h3>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            This information will be used to auto-fill your compliance documents (privacy policy, etc.)
+          </p>
+
+          <div className="grid gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="websiteUrl" className="flex items-center gap-2">
+                <Globe className="h-3.5 w-3.5" />
+                Website URL
+              </Label>
+              <Input
+                id="websiteUrl"
+                type="url"
+                placeholder="https://www.example.com"
+                value={formData.websiteUrl || ''}
+                onChange={(e) => updateFormData({ websiteUrl: e.target.value })}
+              />
+              <p className="text-xs text-muted-foreground">
+                Your company&apos;s public website address
+              </p>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="contactEmail" className="flex items-center gap-2">
+                  <Mail className="h-3.5 w-3.5" />
+                  Contact Email
+                </Label>
+                <Input
+                  id="contactEmail"
+                  type="email"
+                  placeholder="contact@example.com"
+                  value={formData.contactEmail || ''}
+                  onChange={(e) => updateFormData({ contactEmail: e.target.value })}
+                />
+                <p className="text-xs text-muted-foreground">
+                  General enquiries or data protection contact
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="contactPhone" className="flex items-center gap-2">
+                  <Phone className="h-3.5 w-3.5" />
+                  Contact Phone
+                </Label>
+                <Input
+                  id="contactPhone"
+                  type="tel"
+                  placeholder="+44 20 1234 5678"
+                  value={formData.contactPhone || ''}
+                  onChange={(e) => updateFormData({ contactPhone: e.target.value })}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Main business phone number
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* DPO Section - shown for larger companies (50+ employees) */}
+        {(formData.employeeCount ?? 0) >= 50 && (
+          <>
+            <Separator className="my-6" />
+
+            <div className="space-y-4">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-muted-foreground" />
+                <h3 className="font-medium">Data Protection Officer (DPO)</h3>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {(formData.employeeCount ?? 0) >= 250
+                  ? 'Large organisations typically require a designated Data Protection Officer under UK GDPR.'
+                  : 'Medium-sized organisations may need a DPO depending on their data processing activities.'}
+              </p>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="dpoName">DPO Name</Label>
+                  <Input
+                    id="dpoName"
+                    placeholder="Full name of your DPO"
+                    value={formData.dpoName || ''}
+                    onChange={(e) => updateFormData({ dpoName: e.target.value })}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="dpoEmail">DPO Email</Label>
+                  <Input
+                    id="dpoEmail"
+                    type="email"
+                    placeholder="dpo@example.com"
+                    value={formData.dpoEmail || ''}
+                    onChange={(e) => updateFormData({ dpoEmail: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <p className="text-xs text-muted-foreground">
+                Leave blank if you haven&apos;t appointed a DPO yet. You can update this later in Settings.
+              </p>
+            </div>
+          </>
+        )}
       </div>
 
       <div className="flex justify-between">

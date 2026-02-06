@@ -2,30 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useSearchParams, useRouter } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@/components/ui/dialog';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { Label } from '@/components/ui/label';
-import { Checkbox } from '@/components/ui/checkbox';
+import { DocumentGenerationModal } from '@/components/documents/DocumentGenerationModal';
 import { FileText, Plus, Loader2 } from 'lucide-react';
 import { format } from 'date-fns';
-import { toast } from 'sonner';
 
 interface Document {
   id: string;
@@ -56,17 +39,12 @@ const statusColors: Record<string, string> = {
 };
 
 export default function DocumentsPage() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const showGenerate = searchParams.get('generate') === 'true';
 
   const [documents, setDocuments] = useState<Document[]>([]);
   const [loading, setLoading] = useState(true);
-  const [generating, setGenerating] = useState(false);
-  const [dialogOpen, setDialogOpen] = useState(showGenerate);
-
-  const [selectedType, setSelectedType] = useState<string>('');
-  const [useAI, setUseAI] = useState(false);
+  const [modalOpen, setModalOpen] = useState(showGenerate);
 
   useEffect(() => {
     fetchDocuments();
@@ -87,39 +65,6 @@ export default function DocumentsPage() {
     }
   };
 
-  const handleGenerate = async () => {
-    if (!selectedType) {
-      toast.error('Please select a document type');
-      return;
-    }
-
-    setGenerating(true);
-    try {
-      const response = await fetch('/api/documents/generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          documentType: selectedType,
-          useAI,
-        }),
-      });
-
-      const data = await response.json();
-
-      if (data.success) {
-        toast.success('Document generated successfully');
-        setDialogOpen(false);
-        router.push(`/documents/${data.data.id}`);
-      } else {
-        toast.error(data.error || 'Failed to generate document');
-      }
-    } catch (error) {
-      toast.error('Failed to generate document');
-    } finally {
-      setGenerating(false);
-    }
-  };
-
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
@@ -137,63 +82,14 @@ export default function DocumentsPage() {
             Compliance documents and policies
           </p>
         </div>
-        <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-          <DialogTrigger asChild>
-            <Button>
-              <Plus className="h-4 w-4 mr-2" />
-              Generate Document
-            </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Generate New Document</DialogTitle>
-              <DialogDescription>
-                Choose a document type and we&apos;ll generate a template for your company.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-4 py-4">
-              <div className="space-y-2">
-                <Label>Document Type</Label>
-                <Select value={selectedType} onValueChange={setSelectedType}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select document type" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {documentTypes.map((type) => (
-                      <SelectItem key={type.value} value={type.value}>
-                        {type.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="flex items-center space-x-2">
-                <Checkbox
-                  id="useAI"
-                  checked={useAI}
-                  onCheckedChange={(checked) => setUseAI(checked === true)}
-                />
-                <Label htmlFor="useAI" className="text-sm">
-                  Use AI to customize the document (recommended)
-                </Label>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {useAI
-                  ? 'AI will tailor the document to your company\'s specific data practices.'
-                  : 'A standard template will be generated. You can customize it later.'}
-              </p>
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setDialogOpen(false)}>
-                Cancel
-              </Button>
-              <Button onClick={handleGenerate} disabled={generating || !selectedType}>
-                {generating && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                Generate
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
+        <Button onClick={() => setModalOpen(true)}>
+          <Plus className="h-4 w-4 mr-2" />
+          Generate Document
+        </Button>
+        <DocumentGenerationModal
+          open={modalOpen}
+          onOpenChange={setModalOpen}
+        />
       </div>
 
       {documents.length === 0 ? (
@@ -204,7 +100,7 @@ export default function DocumentsPage() {
             <p className="text-muted-foreground text-center mb-4">
               Generate your first compliance document to get started.
             </p>
-            <Button onClick={() => setDialogOpen(true)}>
+            <Button onClick={() => setModalOpen(true)}>
               <Plus className="h-4 w-4 mr-2" />
               Generate Document
             </Button>

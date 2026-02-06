@@ -110,6 +110,14 @@ export const companies = pgTable(
     employeeCount: integer('employee_count'),
     revenueRange: revenueRangeEnum('revenue_range'),
 
+    // Contact details (for document placeholders)
+    websiteUrl: text('website_url'),
+    contactEmail: text('contact_email'),
+    contactPhone: text('contact_phone'),
+    dpoName: text('dpo_name'),
+    dpoEmail: text('dpo_email'),
+    cookiePolicyUrl: text('cookie_policy_url'),
+
     // Data handling practices
     handlesPersonalData: boolean('handles_personal_data').default(false),
     handlesHealthData: boolean('handles_health_data').default(false),

@@ -167,6 +167,14 @@ export interface OnboardingFormData {
   employeeCount?: number;
   revenueRange?: RevenueRange;
 
+  // Contact details (for document placeholders)
+  websiteUrl?: string;
+  contactEmail?: string;
+  contactPhone?: string;
+  dpoName?: string;
+  dpoEmail?: string;
+  cookiePolicyUrl?: string;
+
   // Step 3: Data handling practices
   handlesPersonalData: boolean;
   handlesHealthData: boolean;

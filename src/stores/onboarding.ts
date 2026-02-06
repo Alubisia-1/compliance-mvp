@@ -24,6 +24,14 @@ const initialFormData: Partial<OnboardingFormData> = {
   tradingName: '',
   employeeCount: undefined,
   revenueRange: undefined as RevenueRange | undefined,
+  // Contact details
+  websiteUrl: '',
+  contactEmail: '',
+  contactPhone: '',
+  dpoName: '',
+  dpoEmail: '',
+  cookiePolicyUrl: '',
+  // Data handling
   handlesPersonalData: false,
   handlesHealthData: false,
   handlesChildrenData: false,

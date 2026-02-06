@@ -1,11 +1,39 @@
-import { redirect } from 'next/navigation';
+'use client';
+
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { createClient } from '@/lib/supabase/server';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
-import { Shield, ExternalLink, AlertTriangle, CheckCircle } from 'lucide-react';
+import { RunAnalysisButton } from '@/components/dashboard/RunAnalysisButton';
+import { UpdateComplianceButton } from '@/components/compliance/UpdateComplianceButton';
+import { Shield, AlertTriangle, CheckCircle, FileText, Loader2 } from 'lucide-react';
+
+interface Regulation {
+  id: string;
+  code: string;
+  name: string;
+  shortName: string;
+  description: string;
+  authority: string;
+  category: string;
+  priority: string;
+  applicabilityReason: string;
+  taskCount: number;
+  completedCount: number;
+  progress: number;
+}
+
+interface ComplianceData {
+  companyName: string;
+  regulations: Regulation[];
+  summary: {
+    total: number;
+    totalTasks: number;
+    completedTasks: number;
+  };
+}
 
 const priorityColors: Record<string, string> = {
   critical: 'bg-red-100 text-red-800 border-red-200',
@@ -19,99 +47,87 @@ const categoryLabels: Record<string, string> = {
   electronic_communications: 'Electronic Communications',
   corporate_governance: 'Corporate Governance',
   corporate_transparency: 'Corporate Transparency',
+  corporate: 'Corporate',
 };
 
-export default async function CompliancePage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+export default function CompliancePage() {
+  const [data, setData] = useState<ComplianceData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  if (!user) {
-    redirect('/login');
-  }
+  const fetchCompliance = async () => {
+    try {
+      const response = await fetch('/api/compliance');
+      const result = await response.json();
 
-  const { data: company } = await supabase
-    .from('companies')
-    .select('id, company_name')
-    .eq('profile_id', user.id)
-    .single();
+      if (!response.ok || !result.success) {
+        if (response.status === 401) {
+          window.location.href = '/login';
+          return;
+        }
+        throw new Error(result.error || 'Failed to fetch compliance data');
+      }
 
-  if (!company) {
-    redirect('/dashboard');
-  }
+      setData(result.data);
+      setError(null);
+    } catch (err) {
+      console.error('Failed to fetch compliance:', err);
+      setError(err instanceof Error ? err.message : 'Failed to load compliance data');
+    } finally {
+      setLoading(false);
+    }
+  };
 
-  // Fetch applicable regulations with task counts
-  const { data: companyRegulations } = await supabase
-    .from('company_regulations')
-    .select(
-      `
-      id,
-      applies,
-      applicability_reason,
-      priority,
-      regulations (
-        id,
-        code,
-        name,
-        short_name,
-        description,
-        authority,
-        category
-      )
-    `
-    )
-    .eq('company_id', company.id)
-    .eq('applies', true);
+  useEffect(() => {
+    fetchCompliance();
+  }, []);
 
-  // Get task counts per regulation
-  const { data: tasks } = await supabase
-    .from('compliance_tasks')
-    .select('regulation_id, status')
-    .eq('company_id', company.id);
-
-  const tasksByRegulation = new Map<string, { total: number; completed: number }>();
-  for (const task of tasks || []) {
-    const current = tasksByRegulation.get(task.regulation_id) || { total: 0, completed: 0 };
-    current.total++;
-    if (task.status === 'completed') current.completed++;
-    tasksByRegulation.set(task.regulation_id, current);
-  }
-
-  const regulations = (companyRegulations || []).map((cr) => {
-    const reg = cr.regulations as any;
-    const taskCounts = tasksByRegulation.get(reg.id) || { total: 0, completed: 0 };
-    return {
-      id: reg.id,
-      code: reg.code,
-      name: reg.name,
-      shortName: reg.short_name,
-      description: reg.description,
-      authority: reg.authority,
-      category: reg.category,
-      priority: cr.priority,
-      applicabilityReason: cr.applicability_reason,
-      taskCount: taskCounts.total,
-      completedCount: taskCounts.completed,
-      progress: taskCounts.total > 0 ? Math.round((taskCounts.completed / taskCounts.total) * 100) : 0,
+  // Re-fetch when returning to this page (e.g., after running analysis)
+  useEffect(() => {
+    const handleFocus = () => {
+      fetchCompliance();
     };
-  });
+    window.addEventListener('focus', handleFocus);
+    return () => window.removeEventListener('focus', handleFocus);
+  }, []);
 
-  // Sort by priority
-  const priorityOrder = { critical: 0, high: 1, medium: 2, low: 3 };
-  regulations.sort(
-    (a, b) =>
-      (priorityOrder[a.priority as keyof typeof priorityOrder] || 3) -
-      (priorityOrder[b.priority as keyof typeof priorityOrder] || 3)
-  );
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-12">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="space-y-6">
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center py-12">
+            <AlertTriangle className="h-12 w-12 text-red-500 mb-4" />
+            <h3 className="text-lg font-medium mb-2">Error loading compliance data</h3>
+            <p className="text-muted-foreground text-center mb-4">{error}</p>
+            <Button onClick={() => { setLoading(true); fetchCompliance(); }}>
+              Try Again
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  const { companyName, regulations } = data || { companyName: '', regulations: [] };
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Compliance Status</h1>
-        <p className="text-muted-foreground">
-          Regulations applicable to {company.company_name}
-        </p>
+      <div className="flex items-start justify-between">
+        <div>
+          <h1 className="text-2xl font-bold">Compliance Status</h1>
+          <p className="text-muted-foreground">
+            Regulations applicable to {companyName}
+          </p>
+        </div>
+        {regulations.length > 0 && <UpdateComplianceButton />}
       </div>
 
       {regulations.length === 0 ? (
@@ -119,12 +135,10 @@ export default async function CompliancePage() {
           <CardContent className="flex flex-col items-center justify-center py-12">
             <Shield className="h-12 w-12 text-muted-foreground/50 mb-4" />
             <h3 className="text-lg font-medium mb-2">No compliance analysis yet</h3>
-            <p className="text-muted-foreground text-center mb-4">
-              Run the compliance engine to determine which regulations apply to your business.
+            <p className="text-muted-foreground text-center mb-4 max-w-md">
+              Run the compliance engine to determine which UK regulations apply to your business based on your company profile.
             </p>
-            <Button asChild>
-              <Link href="/dashboard">Go to Dashboard</Link>
-            </Button>
+            <RunAnalysisButton />
           </CardContent>
         </Card>
       ) : (
@@ -181,6 +195,12 @@ export default async function CompliancePage() {
                   <div className="flex gap-2">
                     <Button variant="outline" size="sm" asChild>
                       <Link href={`/tasks?regulationId=${reg.id}`}>View Tasks</Link>
+                    </Button>
+                    <Button variant="outline" size="sm" asChild>
+                      <Link href="/documents?generate=true">
+                        <FileText className="h-4 w-4 mr-1" />
+                        Generate Document
+                      </Link>
                     </Button>
                   </div>
                 </div>
